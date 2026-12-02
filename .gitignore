@@ -1,0 +1,20 @@
+node_modules
+dist
+releases
+*.log
+__pycache__
+
+# Downloaded from the bar for reference (firmware sounds, Local Web bundle, OpenAPI): not ours to publish
+_ref
+openapi_bar.yaml
+
+# Vite reads these, and they tend to hold secrets
+.env
+.env.*
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.sw?
