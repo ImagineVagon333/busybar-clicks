@@ -1,8 +1,8 @@
 {
   "name": "busybar-clicks",
   "private": true,
-  "version": "0.1.0",
-  "description": "Counts button presses on BUSY Bar",
+  "version": "0.2.0",
+  "description": "Counts button presses on BUSY Bar, with fireworks, a boost meter and an easter egg",
   "type": "module",
   "scripts": {
     "typecheck": "tsc",

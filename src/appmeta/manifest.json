@@ -2,7 +2,7 @@
   "format_version": 1,
   "id": "app.imaginevagon333.clicks",
   "name": "Clicks",
-  "version": "0.1.0",
-  "api_version": "27.16.0",
-  "description": "Counts button presses on BUSY Bar"
+  "version": "0.2.0",
+  "api_version": "27.12.0",
+  "description": "Counts button presses, with fireworks, a boost meter and an easter egg"
 }
