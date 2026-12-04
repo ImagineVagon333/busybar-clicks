@@ -1,6 +1,6 @@
 # Clicks
 
-A tiny JS app for [BUSY Bar](https://busy.app): it counts button presses, with fireworks, a boost meter and an easter egg.
+A tiny JS app for [BUSY Bar](https://busy.app): it counts button presses, with red flashes, fireworks, a boost meter and an easter egg.
 
 App id: `app.imaginevagon333.clicks`
 
@@ -18,16 +18,19 @@ The count lives while the app runs and starts from zero on the next launch. The 
 ## What happens on screen
 
 - The number goes from cold blue to hot red as the count grows, and stays red from 100.
-- Every 10th press sets off a small firework, alternately on the left and on the right.
+- Every 10th press flashes the screen red: a translucent red layer over everything that fades out in 0.4 s.
+- Every 50th press also sets off a small firework, alternately on the left and on the right.
 - Every 100th press is an easter egg: flames, a flashing count, `OOOOOO!`, the LED and a sound.
 - Pressing fast fills a boost meter along the bottom edge (+10 per press, −30 per second); when it is full it reads `BOOST!`.
 
-The fireworks and flames are prerendered `.anim` files that the bar plays by itself, so each one costs a single request instead of one per frame. The text is sent as raw display elements and only what changed is sent again.
+The red flash is a translucent `rectangle` element. The fireworks and flames are prerendered `.anim` files that the bar plays by itself, so each one costs a single request instead of one per frame. The text is sent as raw display elements and only what changed is sent again.
 
 ## Requirements
 
 - Node.js 24 (`nvm use`); Node 26 is not supported yet
 - BUSY Bar with HTTP API 27.12.0 or newer, connected over USB (or the [emulator](https://github.com/busy-app/busybar-emulator))
+
+Version 0.3.0 declares `api_version` 99.0.0 in `src/appmeta/manifest.json` on purpose: it is a test of how the Apps Catalog handles an API version that does not exist yet. The code itself needs nothing newer than 27.12.0.
 
 ## Build and install
 

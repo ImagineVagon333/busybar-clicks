@@ -16,8 +16,10 @@ const W = 72;
 /** Pause between frames while only the boost meter is draining. */
 const IDLE_MS = 50;
 
+/** Every this many clicks the screen flashes red for a moment. */
+const FADE_EVERY = 10;
 /** Every this many clicks a small firework goes off. */
-const FIREWORK_EVERY = 10;
+const FIREWORK_EVERY = 50;
 /** Every this many clicks the easter egg plays (with the sound). */
 const EASTER_EVERY = 100;
 /** From this count on the number stays "hot". */
@@ -38,9 +40,18 @@ const BOOST_DRAIN = 30;
 const BOOST_SHOW = 12;
 const BOOST_MAX = 100;
 
+/**
+ * The red flash: a translucent red rectangle over the whole screen (the number shows through it) that fades out.
+ * Each step is one request, so a few coarse steps are enough; a step that the previous request took too long for is skipped.
+ */
+const FADE_MS = 400;
+const FADE_ALPHAS = [0x60, 0x40, 0x28, 0x14];
+const FADE_Z = 20;
+
 const GAUGE_X = 8;
 const GAUGE_W = 56;
-const GAUGE_Y = 14;
+/** The bottom row: the label sits right above it. */
+const GAUGE_Y = 15;
 
 const SOUND = "sounds/ooo.snd";
 
@@ -101,13 +112,20 @@ const GAUGE_COLD_TO_HOT = (() => {
 })();
 const GAUGE_TRACK = "t".repeat(GAUGE_W);
 
-/** The meter as a 56x2 XPM bitmap: the filled part in the heat colours (or flashing when full), the rest a dim track. */
+/** The meter as a 56x1 XPM bitmap: the filled part in the heat colours (or flashing when full), the rest a dim track. */
 function gaugeXpm(width: number, flash: 0 | 1 | 2): string {
   const bar = flash === 0 ? GAUGE_COLD_TO_HOT.slice(0, width) : "w".repeat(width);
   const row = bar + GAUGE_TRACK.slice(width);
   const full = flash === 0 ? "" : `\nw c ${flash === 1 ? "#FFFFFF" : "#FFD000"}`;
   const colours = GAUGE_KEYS.length + 1 + (flash === 0 ? 0 : 1);
-  return `! XPM2\n${GAUGE_W} 2 ${colours} 1\nt c #282828${GAUGE_PALETTE}${full}\n${row}\n${row}`;
+  return `! XPM2\n${GAUGE_W} 1 ${colours} 1\nt c #282828${GAUGE_PALETTE}${full}\n${row}`;
+}
+
+/** The red flash colour `elapsed` ms after it started, or null once it is over. */
+function fadeColor(elapsed: number): string | null {
+  if (elapsed >= FADE_MS) return null;
+  const step = Math.min(FADE_ALPHAS.length - 1, Math.floor((elapsed * FADE_ALPHAS.length) / FADE_MS));
+  return `#FF0000${hex2(FADE_ALPHAS[step])}`;
 }
 
 type El = Record<string, unknown>;
@@ -118,7 +136,7 @@ type El = Record<string, unknown>;
  * OK and Start each add one to the counter. Back leaves the app. The count lives only while the app runs.
  *
  * - The number goes from cold to hot with the count and stays hot from 100.
- * - Every 10th click is a small firework; every 100th is an easter egg with a sound.
+ * - Every 10th click flashes the screen red, every 50th also sets off a small firework, every 100th is an easter egg with a sound.
  * - Very fast clicking fills a boost meter along the bottom edge.
  */
 function main(): void {
@@ -128,6 +146,7 @@ function main(): void {
   let boost = 0;
   let lastAdvance = Date.now();
   let easterT0: number | null = null;
+  let fadeT0: number | null = null;
   let fireworkSide = 0;
 
   /** One-shot elements (firework, flames) waiting for the next request. */
@@ -142,6 +161,7 @@ function main(): void {
   // What the device shows now, so a request carries only what changed.
   let shownText = "";
   let shownGauge: string | null = null;
+  let shownFade: string | null = null;
 
   let perfN = 0;
   let perfBuild = 0;
@@ -150,13 +170,14 @@ function main(): void {
   const report = (err: unknown) =>
     console.error(`${APP}: ${err instanceof Error ? err.message : String(err)}`);
 
-  const animating = (): boolean => boost > 0 || easterT0 !== null;
+  const animating = (): boolean => boost > 0 || easterT0 !== null || fadeT0 !== null || shownFade !== null;
 
-  /** Moves time forward: drains the boost meter and ends the easter egg. */
+  /** Moves time forward: drains the boost meter, ends the easter egg and the red flash. */
   const advance = (now: number): void => {
     boost = Math.max(0, boost - (BOOST_DRAIN * (now - lastAdvance)) / 1000);
     lastAdvance = now;
     if (easterT0 !== null && now - easterT0 >= EASTER_S * 1000) easterT0 = null;
+    if (fadeT0 !== null && now - fadeT0 >= FADE_MS) fadeT0 = null;
   };
 
   const textElements = (now: number): { key: string; els: El[] } => {
@@ -177,12 +198,12 @@ function main(): void {
       labelColor = full ? GOLD : SUBTLE_WHITE;
       key = `${count}|${countColor}|${label}`;
     }
-    // The glyphs start two rows below y: digits on rows 2-8, the label on rows 9-13.
+    // The glyphs start two rows below y: digits on rows 2-8, the label on rows 10-14, the boost meter on row 15.
     return {
       key,
       els: [
         { id: "count", type: "text", font: "bold", text: String(count), color: countColor, align: "top_mid", x: W / 2, y: 0, z_index: 10 },
-        { id: "label", type: "text", font: "small", text: label, color: labelColor, align: "top_mid", x: W / 2, y: 7, z_index: 10 },
+        { id: "label", type: "text", font: "small", text: label, color: labelColor, align: "top_mid", x: W / 2, y: 8, z_index: 10 },
       ],
     };
   };
@@ -214,8 +235,16 @@ function main(): void {
     }
     const clearGauge = gauge === null && shownGauge !== null;
 
+    const fade = fadeT0 === null ? null : fadeColor(t0 - fadeT0);
+    if (fade !== null && fade !== shownFade) {
+      els.push({ id: "fade", type: "rectangle", x: 0, y: 0, align: "top_left", width: W, height: 16, fill: "solid", fill_colors: [fade], border_width: 0, z_index: FADE_Z });
+    }
+    const clearFade = fade === null && shownFade !== null;
+
+    const clearIds = [...(clearGauge ? ["gauge"] : []), ...(clearFade ? ["fade"] : [])];
+
     const led = ledPending;
-    if (els.length === 0 && !clearGauge) {
+    if (els.length === 0 && clearIds.length === 0) {
       if (animating()) schedule(IDLE_MS);
       return;
     }
@@ -235,10 +264,12 @@ function main(): void {
         });
         shownText = text.key;
         if (gauge !== null) shownGauge = gauge;
+        if (fade !== null) shownFade = fade;
       }
-      if (clearGauge) {
-        shownGauge = null;
-        await device.DisplayClear({ application_name: APP, element_ids: ["gauge"] });
+      if (clearIds.length > 0) {
+        if (clearGauge) shownGauge = null;
+        if (clearFade) shownFade = null;
+        await device.DisplayClear({ application_name: APP, element_ids: clearIds });
       }
     };
 
@@ -285,7 +316,12 @@ function main(): void {
       // Above the fireworks, behind the number.
       oneShots.push({ id: "flames", type: "animation", path: "animations/flames.anim", loop: true, x: 0, y: 0, align: "top_left", timeout: EASTER_S, z_index: 2 });
       device.AudioPlay({ application_name: APP, path: SOUND }).catch(report);
-    } else if (count % FIREWORK_EVERY === 0) {
+      return pump();
+    }
+
+    if (count % FADE_EVERY === 0) fadeT0 = now;
+
+    if (count % FIREWORK_EVERY === 0) {
       fireworkSide ^= 1;
       const colour = FIREWORK_COLORS[Math.floor(rnd() * FIREWORK_COLORS.length)];
       oneShots.push({
