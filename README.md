@@ -28,9 +28,7 @@ The red flash is a translucent `rectangle` element. The fireworks and flames are
 ## Requirements
 
 - Node.js 24 (`nvm use`); Node 26 is not supported yet
-- BUSY Bar with HTTP API 27.12.0 or newer, connected over USB (or the [emulator](https://github.com/busy-app/busybar-emulator))
-
-Version 0.3.0 declares `api_version` 99.0.0 in `src/appmeta/manifest.json` on purpose: it is a test of how the Apps Catalog handles an API version that does not exist yet. The code itself needs nothing newer than 27.12.0.
+- BUSY Bar with HTTP API 27.16.0 or newer (firmware 1.5.1), connected over USB (or the [emulator](https://github.com/busy-app/busybar-emulator))
 
 ## Build and install
 

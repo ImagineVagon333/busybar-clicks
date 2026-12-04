@@ -3,6 +3,6 @@
   "id": "app.imaginevagon333.clicks",
   "name": "Clicks",
   "version": "0.3.0",
-  "api_version": "99.0.0",
+  "api_version": "27.16.0",
   "description": "Counts button presses, with red flashes, fireworks, a boost meter and an easter egg"
 }
